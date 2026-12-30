@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RG sMT Cloud status</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Nunito,sans-serif;background:linear-gradient(#bfe3ff,#e9dcff 55%,#ffdbe8) fixed;color:#3f3260;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+.screen{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:24px 16px 8vh}
+.hero{justify-content:flex-start;padding-top:9vh}
+h1{font:600 clamp(2.6rem,10vw,6rem)/1 Fredoka,sans-serif;color:#5b3aa8;text-shadow:0 5px 0 #fff}
+#overall{font-weight:700;font-size:1.15rem;margin-top:14px}
+.hint{margin-top:auto;font-weight:700}
+article{width:min(420px,100%);padding:22px;border-radius:30px;background:#ffffffb8;backdrop-filter:blur(14px);border:3px solid #fff;box-shadow:0 20px 50px #6b4bb833;opacity:0;transform:translateY(60px) scale(.92);transition:.6s cubic-bezier(.2,1.4,.4,1)}
+article.seen{opacity:1;transform:none}
+article.up{border-color:#8fdcae}article.down{border-color:#ff9db0}
+h2{font:600 1.9rem Fredoka,sans-serif}
+.state{font-weight:700;font-size:1.2rem;margin:4px 0}
+p.info{line-height:1.8}
+button{margin-top:18px;padding:12px 24px;font:600 1rem Fredoka,sans-serif;background:#ff8fb1;color:#3d1830;border:0;border-radius:99px;box-shadow:0 5px 0 #d45f85;cursor:pointer}
+footer{margin-top:14px;font-size:.85rem}
+#bar{position:fixed;top:0;left:0;height:6px;width:100%;background:#7b57d1;transform-origin:left;transform:scaleX(0)}
+@media(prefers-reduced-motion:reduce){article{transition:none}}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<canvas id="scene" aria-hidden="true"></canvas>
+<header class="screen hero"><h1>RG sMT Cloud</h1><p id="overall" aria-live="polite">Status check ho raha hai…</p><p class="hint">Neeche scroll karo</p></header>
+<main>
+<div class="screen"><article id="website"><h2>Website</h2><p class="state">Checking…</p><p class="info"></p></article></div>
+<div class="screen"><article id="vps"><h2>VPS</h2><p class="state">Checking…</p><p class="info"></p></article></div>
+<div class="screen"><article id="minecraft"><h2>Minecraft</h2><p class="state">Checking…</p><p class="info"></p></article>
+<button id="copy" hidden></button><footer id="time"></footer></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const ids = ["website","vps","minecraft"];
+let islands = [];
+
+// 3D: har service ka ek floating block island, beacon ka rang = status
+try {
+  const canvas = document.getElementById("scene");
+  const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+  const cam = {x:0, d:25};
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.45); sun.position.set(3,8,8); scene.add(sun);
+  const mat = c => new THREE.MeshLambertMaterial({color:c});
+  const ball = (r,c,x,y,z,parent,sx=1,sy=1,sz=1) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r,24,18), mat(c));
+    m.position.set(x,y,z); m.scale.set(sx,sy,sz); parent.add(m); return m;
+  };
+  islands = ids.map((id,i) => {
+    const g = new THREE.Group(), pet = new THREE.Group();
+    ball(1.5,0x9be3a8,0,-0.3,0,g,1,0.35,1); ball(1.2,0xc79a7c,0,-0.8,0,g,1,0.7,1);
+    [[-1,0xff8fb1],[1.05,0xffe070]].forEach(([x,c]) => ball(0.17,c,x,0.18,0.6,g));
+    const body = ball(0.85,0xcfc4e8,0,0.8,0,pet);
+    const eyes = [-0.3,0.3].map(x => {
+      const e = ball(0.13,0x2d2346,x,0.95,0.8,pet);
+      ball(0.04,0xffffff,0.04,0.05,0.12,e); return e;
+    });
+    [-0.52,0.52].forEach(x => ball(0.12,0xff8fb1,x,0.7,0.68,pet,1.3,0.8,0.5));
+    const mouth = ball(0.11,0x2d2346,0,0.66,0.84,pet,1.4,0.7,0.5);
+    const ears = [-0.5,0.5].map(x => ball(0.25,0xcfc4e8,x,1.5,0,pet));
+    g.add(pet); g.position.x = (i-1)*4; scene.add(g);
+    const o = {g, pet, eyes, mouth, up:null, set(up) {
+      o.up = up;
+      const c = up === null ? 0xcfc4e8 : up ? 0x8fe3b4 : 0xffa3b5;
+      [body,...ears].forEach(m => m.material.color.set(c));
+      mouth.scale.set(up === false ? 0.6 : 1.4, up === false ? 0.6 : 0.7, 0.5);
+    }};
+    return o;
+  });
+  const fluff = [...Array(5)].map((_,i) => {
+    const c = new THREE.Group();
+    [[0,0,0.6],[0.6,-0.1,0.45],[-0.6,-0.1,0.4]].forEach(([x,y,r]) => ball(r,0xffffff,x,y,0,c));
+    c.position.set(i*4-8, 2.6+(i%2), -4); scene.add(c); return c;
+  });
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(t) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(w,h,false);
+    camera.aspect = w/h;
+    const page = Math.min(scrollY / innerHeight, 3), half = 0.315 * camera.aspect;
+    const tx = page < 1 ? -4*page : Math.min(-4 + (page-1)*4, 4);
+    const far = Math.max(17, 6/half), near = Math.max(10, 2.2/half);
+    const td = far + (near - far) * Math.min(page, 1);
+    const ease = still ? 1 : 0.07;
+    cam.x += (tx - cam.x)*ease; cam.d += (td - cam.d)*ease;
+    camera.position.set(cam.x, cam.d*0.28, cam.d);
+    camera.lookAt(cam.x, 0.3, 0);
+    document.getElementById("bar").style.transform = `scaleX(${page/3})`;
+    camera.updateProjectionMatrix();
+    const s = still ? 0 : t/1000;
+    islands.forEach((o,i) => {
+      const asleep = o.up === false;
+      const hop = asleep ? 0 : Math.abs(Math.sin(s*2.5 + i))*0.45;
+      o.g.position.y = Math.sin(s*1.2 + i*2)*0.15;
+      o.pet.position.y = hop;
+      o.pet.rotation.y = Math.sin(s*0.8 + i)*0.35;
+      o.pet.scale.y = asleep ? 0.9 + Math.sin(s*1.5)*0.03 : 1 + hop*0.15;
+      const blink = asleep || (s + i) % 3.5 < 0.15;
+      o.eyes.forEach(e => e.scale.y = blink ? 0.15 : 1);
+    });
+    if (!still) fluff.forEach(c => { c.position.x += 0.006; if (c.position.x > 11) c.position.x = -11; });
+    renderer.render(scene,camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+} catch (e) { document.getElementById("scene").hidden = true; }
+
+const watch = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle("seen", e.isIntersecting)), {threshold:0.3});
+document.querySelectorAll("article").forEach(a => watch.observe(a));
+
+function show(i, up, lines) {
+  const el = document.getElementById(ids[i]);
+  el.classList.toggle("up", up === true); el.classList.toggle("down", up === false);
+  el.querySelector(".state").textContent = up === null ? "Pata nahi" : up ? "Online" : "Offline";
+  el.querySelector(".info").innerText = lines.join("\n");
+  const o = islands[i];
+  if (o) o.set(up);
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/status", {cache:"no-store", signal:AbortSignal.timeout(20000)});
+    if (!r.ok) throw 0;
+    const {website:w, vps:v, minecraft:m, address, checked} = await r.json();
+    show(0, w.online, w.online ? [`Response: ${w.ms} ms`, `HTTP ${w.code}`] : [w.code ? `HTTP ${w.code}` : "Website respond nahi kar rahi"]);
+    const days = Math.floor(v.uptime/86400), hrs = Math.floor(v.uptime%86400/3600);
+    show(1, true, [`CPU ${v.cpu}%`, `RAM ${v.ram}%`, `Disk ${v.disk}%`, `Uptime ${days}d ${hrs}h`]);
+    show(2, m.online, m.online ? [`Players ${m.players}/${m.max}`, m.version, `Ping ${m.ms} ms`] : ["Server band hai ya port galat hai"]);
+    const down = [w,m].filter(x => !x.online).length;
+    document.getElementById("overall").textContent = down ? `${down} service offline hai` : "Sab services chal rahi hain";
+    const b = document.getElementById("copy");
+    b.hidden = false; b.textContent = `Copy IP: ${address}`;
+    b.onclick = () => navigator.clipboard?.writeText(address).then(() => b.textContent = "IP copied");
+    document.getElementById("time").textContent = "Last check: " + new Date(checked*1000).toLocaleTimeString();
+  } catch (e) {
+    ids.forEach((_,i) => show(i, null, ["Data nahi mila"]));
+    document.getElementById("overall").textContent = "Status server se connect nahi ho paya. VPS ya status.py check karo.";
+  }
+  setTimeout(load, 20000);
+}
+load();
+</script>
+</body>
+</html>
