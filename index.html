@@ -84,7 +84,7 @@ function fakeVps(n){
  d.ram=Math.max(1,Math.min(15,d.ram+Math.floor(Math.random()*3)-1));
  d.disk=Math.max(1,Math.min(15,d.disk+Math.floor(Math.random()*3)-1));
  d.uptime+=5;
- st.textContent="Demo • Online";st.className="state on";
+ st.textContent="• Online";st.className="state on";
  ["cpu","ram","disk"].forEach((k,i)=>{
   bars[i].style.width=d[k]+"%";
   bars[i].parentNode.previousElementSibling.textContent=["CPU","Memory","Disk"][i]+" "+d[k]+"%";
